@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ສ້າງຄິວອາໂຄດບັນຊີທະນາຄານ (Bank Account QR Generator)</title>
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Load Google Fonts: Noto Sans Lao & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Load reliable QR generation library (QRious) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Lao"', '"Inter"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300">
+  <!-- Main Application Wrapper -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <!-- Top Header -->
+    <header class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-slate-800">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="shrink-0 w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
+          <!-- QR Icon SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5Zm0 9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Zm9.75-9.75c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h3v3h-3v-3Zm3 3h3.75v3.75H16.5V16.5Zm-3 3h3v1.5h-3v-1.5Zm6-6h1.5v3H19.5v-3Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            ສ້າງຄິວອາໂຄດບັນຊີທະນາຄານ
+          </h1>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            ປ້ອນຊື່ບັນຊີ ແລະ ເລກບັນຊີ ເພື່ອສ້າງ QR Code ສຳລັບແບ່ງປັນ, ຄັດລອກຂໍ້ມູນ ແລະ ດາວໂຫລດເປັນຮູບພາບ PNG
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button
+          id="fillSampleBtn"
+          type="button"
+          class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.99] transition shadow-sm"
+        >
+          ໃສ່ຂໍ້ມູນຕົວຢ່າງ
+        </button>
+        <button
+          id="clearFormBtn"
+          type="button"
+          class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 active:scale-[0.99] transition shadow-sm"
+        >
+          ລ້າງຂໍ້ມູນ
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-blocking Toast / Status Banner -->
+    <div
+      id="statusBanner"
+      role="status"
+      aria-live="polite"
+      class="hidden mb-6 px-4 py-3 rounded-2xl text-sm font-medium border flex items-center justify-between gap-3 transition-all"
+    >
+      <span id="statusBannerText"></span>
+      <button
+        id="dismissBannerBtn"
+        type="button"
+        class="text-xs opacity-75 hover:opacity-100 px-2 py-1 rounded-lg"
+        aria-label="ປິດແຈ້ງເຕືອນ"
+      >
+        ປິດ
+      </button>
+    </div>
+
+    <!-- Main 2-Column Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <!-- Left Column: Account Input Form & Payload Preview (7 cols) -->
+      <section class="lg:col-span-7 space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+              ຂໍ້ມູນບັນຊີ ແລະ ການໂອນເງິນ
+            </h2>
+            <span class="text-xs text-slate-500 dark:text-slate-400">
+              <span class="text-rose-500 font-semibold">*</span> ຈຳເປັນຕ້ອງປ້ອນ
+            </span>
+          </div>
+
+          <form id="qrForm" class="space-y-4" novalidate>
+            <!-- Account Name (Required) -->
+            <div>
+              <label for="accountName" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                ຊື່ບັນຊີ <span class="text-rose-500">*</span>
+              </label>
+              <input
+                id="accountName"
+                name="accountName"
+                type="text"
+                autocomplete="name"
+                placeholder="ຕົວຢ່າງ: ທ້າວ ສົມໃຈ ວົງສະຫວັນ (SOMCHAI VONGSAHVAN)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm sm:text-base"
+              />
+              <p id="accountNameError" class="hidden mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                ກະລຸນາປ້ອນຊື່ບັນຊີກ່ອນສ້າງຄິວອາໂຄດ
+              </p>
+            </div>
+
+            <!-- Account Number (Required) -->
+            <div>
+              <label for="accountNumber" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                ເລກບັນຊີ <span class="text-rose-500">*</span>
+              </label>
+              <input
+                id="accountNumber"
+                name="accountNumber"
+                type="text"
+                inputmode="text"
+                placeholder="ຕົວຢ່າງ: 010-12-00-123456-001"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition font-mono text-sm sm:text-base"
+              />
+              <p id="accountNumberError" class="hidden mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                ກະລຸນາປ້ອນເລກບັນຊີກ່ອນສ້າງຄິວອາໂຄດ
+              </p>
+            </div>
+
+            <!-- Bank Name (Optional) -->
+            <div>
+              <label for="bankName" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                ຊື່ທະນາຄານ <span class="text-xs font-normal text-slate-400">(ທາງເລືອກ)</span>
+              </label>
+              <input
+                id="bankName"
+                name="bankName"
+                type="text"
+                list="bankSuggestions"
+                placeholder="ຕົວຢ່າງ: BCEL / ທະນາຄານການຄ້າຕ່າງປະເທດລາວ"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm sm:text-base"
+              />
+              <datalist id="bankSuggestions">
+                <option value="BCEL - ທະນາຄານການຄ້າຕ່າງປະເທດລາວ"></option>
+                <option value="LDB - ທະນາຄານພັດທະນາລາວ"></option>
+                <option value="APB - ທະນາຄານສົ່ງເສີມກະສິກຳ"></option>
+                <option value="JDB - ທະນາຄານຮ່ວມພັດທະນາ"></option>
+                <option value="BIC Bank - ທະນາຄານ ບີໄອຊີ ລາວ"></option>
+                <option value="Vietcombank / VietQR"></option>
+                <option value="MB Bank / VietQR"></option>
+              </datalist>
+            </div>
+
+            <!-- Amount & Currency (Optional) -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="sm:col-span-2">
+                <label for="amount" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  ຈຳນວນເງິນ <span class="text-xs font-normal text-slate-400">(ທາງເລືອກ)</span>
+                </label>
+                <input
+                  id="amount"
+                  name="amount"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="ຕົວຢ່າງ: 150000"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition font-mono text-sm sm:text-base"
+                />
+              </div>
+
+              <div>
+                <label for="currency" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  ສະກຸນເງິນ
+                </label>
+                <select
+                  id="currency"
+                  name="currency"
+                  class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm sm:text-base"
+                >
+                  <option value="LAK">LAK (ກີບ)</option>
+                  <option value="THB">THB (ບາດ)</option>
+                  <option value="USD">USD (ໂດລາ)</option>
+                  <option value="VND">VND (ດົ່ງ)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Note (Optional) -->
+            <div>
+              <label for="note" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                ໝາຍເຫດ <span class="text-xs font-normal text-slate-400">(ທາງເລືອກ)</span>
+              </label>
+              <input
+                id="note"
+                name="note"
+                type="text"
+                placeholder="ຕົວຢ່າງ: ຄ່າສິນຄ້າ / ຊຳລະຄ່າບໍລິການ"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm sm:text-base"
+              />
+            </div>
+
+            <!-- Payload Layout Style Selector -->
+            <div class="pt-1">
+              <label for="payloadFormat" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                ຮູບແບບຂໍ້ຄວາມໃນຄິວອາ (Payload Format)
+              </label>
+              <select
+                id="payloadFormat"
+                name="payloadFormat"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm"
+              >
+                <option value="lao_clear">ແບບອ່ານງ່າຍພາສາລາວ (Structured Lao Text)</option>
+                <option value="compact_keyvalue">ແບບຫຍໍ້ (Compact Key: Value)</option>
+              </select>
+            </div>
+          </form>
+        </div>
+
+        <!-- Formatted Payload Preview Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+                ຕົວຢ່າງຂໍ້ມູນທີ່ຝັງໃນ QR Code (Payload Preview)
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                ຂໍ້ຄວາມທັງໝົດນີ້ຈະຖືກເຂົ້າລະຫັດໄວ້ໃນຮູບພາບ QR Code ໂດຍກົງ
+              </p>
+            </div>
+            <button
+              id="copyPayloadBtn"
+              type="button"
+              class="shrink-0 px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            >
+              ຄັດລອກ Payload
+            </button>
+          </div>
+
+          <pre
+            id="payloadPreview"
+            class="w-full p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs sm:text-sm whitespace-pre-wrap break-words border border-slate-800 min-h-[120px] overflow-x-auto"
+          >ກະລຸນາປ້ອນຊື່ບັນຊີ ແລະ ເລກບັນຊີ ເພື່ອເບິ່ງຕົວຢ່າງຂໍ້ມູນ...</pre>
+        </div>
+      </section>
+
+      <!-- Right Column: Live QR Preview & Actions (5 cols) -->
+      <aside class="lg:col-span-5 space-y-6 lg:sticky lg:top-8">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+              ຄິວອາໂຄດ (Live QR Code)
+            </h2>
+            <span
+              id="qrBadge"
+              class="px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            >
+              ລໍຖ້າຂໍ້ມູນ
+            </span>
+          </div>
+
+          <!-- QR Visual Container -->
+          <div class="flex flex-col items-center justify-center p-6 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700">
+            <!-- Empty / Prompt State -->
+            <div id="qrPlaceholder" class="text-center py-8 px-2">
+              <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-700 dark:text-slate-300">
+                ຍັງບໍ່ມີຂໍ້ມູນບັນຊີຫຼັກ
+              </p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+                ປ້ອນ <strong class="font-semibold">ຊື່ບັນຊີ</strong> ແລະ <strong class="font-semibold">ເລກບັນຊີ</strong> ດ້ານຊ້າຍ ເພື່ອສ້າງຄິວອາໂຄດທັນທີ
+              </p>
+            </div>
+
+            <!-- Active QR Canvas Wrapper -->
+            <div id="qrResultBox" class="hidden w-full flex flex-col items-center">
+              <div class="p-4 bg-white rounded-2xl shadow-sm border border-slate-200/80">
+                <canvas
+                  id="qrCanvas"
+                  class="block w-52 h-52 sm:w-60 sm:h-60 max-w-full"
+                  aria-label="ຮູບພາບຄິວອາໂຄດບັນຊີທະນາຄານ"
+                ></canvas>
+              </div>
+
+              <!-- Summary Card Below QR -->
+              <div id="accountSummaryCard" class="w-full mt-4 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left space-y-1">
+                <p id="summaryBank" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400 hidden"></p>
+                <p id="summaryName" class="text-sm font-bold text-slate-900 dark:text-white break-words"></p>
+                <p id="summaryNumber" class="text-sm font-mono text-slate-700 dark:text-slate-300 break-all"></p>
+                <p id="summaryAmount" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hidden"></p>
+                <p id="summaryNote" class="text-xs text-slate-500 dark:text-slate-400 break-words hidden"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              id="downloadPngBtn"
+              type="button"
+              disabled
+              class="w-full py-2.5 px-4 rounded-xl font-medium text-sm bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.99] transition shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>ດາວໂຫລດ PNG</span>
+            </button>
+
+            <button
+              id="copyInfoBtn"
+              type="button"
+              disabled
+              class="w-full py-2.5 px-4 rounded-xl font-medium text-sm bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.99] transition flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 3.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
+              </svg>
+              <span>ຄັດລອກຂໍ້ມູນບັນຊີ</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Helpful Educational Note on Bank QR Standards vs Text/Payment Payload QR -->
+    <section
+      aria-labelledby="qrStandardsHeading"
+      class="mt-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-6"
+    >
+      <div class="flex items-start gap-3.5">
+        <div class="shrink-0 w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center mt-0.5">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+          </svg>
+        </div>
+        <div class="space-y-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <h2 id="qrStandardsHeading" class="text-base font-semibold text-slate-900 dark:text-white">
+            ຂໍ້ຄວນຮູ້: ຄວາມແຕກຕ່າງລະຫວ່າງ QR ຂໍ້ມູນ/ຂໍ້ຄວາມທົ່ວໄປ ກັບມາດຕະຖານທະນາຄານ (EMVCo / Lao QR / VietQR)
+          </h2>
+          <p>
+            ຄິວອາໂຄດທີ່ເວັບໄຊນີ້ສ້າງຂຶ້ນແມ່ນ <strong class="text-slate-900 dark:text-white font-semibold">QR Code ແບບຂໍ້ຄວາມ/ຂໍ້ມູນບັນຊີ (Text / Account Info Payload)</strong> ເຊິ່ງເໝາະສົມສຳລັບການສະແກນເພື່ອອ່ານຂໍ້ມູນຊື່ບັນຊີ, ເລກບັນຊີ, ຈຳນວນເງິນ ແລະ ໝາຍເຫດ ແລ້ວຄັດລອກໄປວາງໃນແອັບທະນາຄານ ຫຼື ແບ່ງປັນໃຫ້ຜູ້ໂອນໄດ້ງ່າຍ.
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800">
+              <h3 class="font-semibold text-slate-900 dark:text-white mb-1">
+                1. ຄິວອາຂໍ້ມູນບັນຊີທົ່ວໄປ (ເຄື່ອງມືນີ້)
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                ເກັບຂໍ້ມູນເປັນຕົວອັກສອນທີ່ອ່ານເຂົ້າໃຈໄດ້ງ່າຍ. ເມື່ອສະແກນດ້ວຍກ້ອງໂທລະສັບ ຫຼື ແອັບສະແກນ QR ທົ່ວໄປ ຈະສະແດງລາຍລະອຽດບັນຊີໃຫ້ເຫັນທັນທີ ແຕ່ <strong class="text-slate-800 dark:text-slate-200">ແອັບທະນາຄານສ່ວນໃຫຍ່ຈະບໍ່ດຶງເຂົ້າໜ້າໂອນເງິນອັດຕະໂນມັດ</strong>.
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800">
+              <h3 class="font-semibold text-slate-900 dark:text-white mb-1">
+                2. ມາດຕະຖານທະນາຄານ (EMVCo / Lao QR / VietQR)
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                ໃຊ້ໂຄງສ້າງ TLV (Tag-Length-Value), ລະຫັດສະຖາບັນການເງິນ/BIN, ລະຫັດສະກຸນເງິນ ແລະ ການກວດສອບ <strong class="text-slate-800 dark:text-slate-200">CRC16</strong> ທີ່ກຳນົດໂດຍທະນາຄານ ຫຼື ລະບົບຊຳລະ. ຮູບແບບນີ້ຊ່ວຍໃຫ້ແອັບທະນາຄານທີ່ຮອງຮັບເປີດໜ້າໂອນເງິນ ແລະ ຕື່ມຂໍ້ມູນໃຫ້ອັດຕະໂນມັດ.
+              </p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            ຄຳແນະນຳ: ກວດສອບຄວາມຖືກຕ້ອງຂອງຊື່ ແລະ ເລກບັນຊີທຸກຄັ້ງກ່ອນແບ່ງປັນ QR Code ໃຫ້ຜູ້ອື່ນ.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * Bank Account QR Generator Application
+     * - Encodes bank account details into a readable text payload
+     * - Renders live QR code via QRious canvas
+     * - Supports PNG download and clipboard copying (with execCommand fallback for iFrame environments)
+     */
+    (function () {
+      'use strict';
+
+      // DOM Element References
+      const elements = {
+        accountName: document.getElementById('accountName'),
+        accountNumber: document.getElementById('accountNumber'),
+        bankName: document.getElementById('bankName'),
+        amount: document.getElementById('amount'),
+        currency: document.getElementById('currency'),
+        note: document.getElementById('note'),
+        payloadFormat: document.getElementById('payloadFormat'),
+
+        accountNameError: document.getElementById('accountNameError'),
+        accountNumberError: document.getElementById('accountNumberError'),
+
+        payloadPreview: document.getElementById('payloadPreview'),
+        qrPlaceholder: document.getElementById('qrPlaceholder'),
+        qrResultBox: document.getElementById('qrResultBox'),
+        qrCanvas: document.getElementById('qrCanvas'),
+        qrBadge: document.getElementById('qrBadge'),
+
+        summaryBank: document.getElementById('summaryBank'),
+        summaryName: document.getElementById('summaryName'),
+        summaryNumber: document.getElementById('summaryNumber'),
+        summaryAmount: document.getElementById('summaryAmount'),
+        summaryNote: document.getElementById('summaryNote'),
+
+        downloadPngBtn: document.getElementById('downloadPngBtn'),
+        copyInfoBtn: document.getElementById('copyInfoBtn'),
+        copyPayloadBtn: document.getElementById('copyPayloadBtn'),
+        fillSampleBtn: document.getElementById('fillSampleBtn'),
+        clearFormBtn: document.getElementById('clearFormBtn'),
+
+        statusBanner: document.getElementById('statusBanner'),
+        statusBannerText: document.getElementById('statusBannerText'),
+        dismissBannerBtn: document.getElementById('dismissBannerBtn'),
+      };
+
+      let qrInstance = null;
+      let bannerTimeoutId = null;
+
+      /**
+       * Show non-blocking status banner instead of alert()
+       * @param {string} message - Lao status text
+       * @param {'info'|'success'|'warning'|'error'} type
+       */
+      function showStatus(message, type = 'info') {
+        if (!elements.statusBanner || !elements.statusBannerText) return;
+
+        const styles = {
+          info: 'bg-indigo-50 text-indigo-900 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-200 dark:border-indigo-800',
+          success: 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800',
+          warning: 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800',
+          error: 'bg-rose-50 text-rose-900 border-rose-200 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800',
+        };
+
+        elements.statusBanner.className =
+          'mb-6 px-4 py-3 rounded-2xl text-sm font-medium border flex items-center justify-between gap-3 transition-all ' +
+          (styles[type] || styles.info);
+        elements.statusBannerText.textContent = message;
+        elements.statusBanner.classList.remove('hidden');
+
+        if (bannerTimeoutId) {
+          clearTimeout(bannerTimeoutId);
+        }
+        bannerTimeoutId = setTimeout(() => {
+          elements.statusBanner.classList.add('hidden');
+        }, 4000);
+      }
+
+      /**
+       * Format amount string cleanly with thousand separators when numeric
+       * @param {string} rawAmount
+       * @returns {string}
+       */
+      function formatAmountDisplay(rawAmount) {
+        const cleaned = rawAmount.trim().replace(/,/g, '');
+        if (!cleaned) return '';
+        const numeric = Number(cleaned);
+        if (!Number.isNaN(numeric) && Number.isFinite(numeric)) {
+          return numeric.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+        return rawAmount.trim();
+      }
+
+      /**
+       * Read and sanitize current form values
+       */
+      function getFormData() {
+        return {
+          accountName: elements.accountName.value.trim(),
+          accountNumber: elements.accountNumber.value.trim(),
+          bankName: elements.bankName.value.trim(),
+          amount: elements.amount.value.trim(),
+          currency: elements.currency.value.trim() || 'LAK',
+          note: elements.note.value.trim(),
+          payloadFormat: elements.payloadFormat.value,
+        };
+      }
+
+      /**
+       * Build formatted payload string from account details
+       * @param {ReturnType<typeof getFormData>} data
+       * @returns {string}
+       */
+      function buildPayload(data) {
+        const formattedAmount = data.amount ? `${formatAmountDisplay(data.amount)} ${data.currency}` : '';
+
+        if (data.payloadFormat === 'compact_keyvalue') {
+          const lines = [];
+          if (data.bankName) lines.push(`BANK: ${data.bankName}`);
+          lines.push(`NAME: ${data.accountName}`);
+          lines.push(`ACC: ${data.accountNumber}`);
+          if (formattedAmount) lines.push(`AMOUNT: ${formattedAmount}`);
+          if (data.note) lines.push(`NOTE: ${data.note}`);
+          return lines.join('\n');
+        }
+
+        // Default: Structured Lao Text
+        const lines = ['ຂໍ້ມູນບັນຊີຮັບໂອນເງິນ'];
+        if (data.bankName) lines.push(`ທະນາຄານ: ${data.bankName}`);
+        lines.push(`ຊື່ບັນຊີ: ${data.accountName}`);
+        lines.push(`ເລກບັນຊີ: ${data.accountNumber}`);
+        if (formattedAmount) lines.push(`ຈຳນວນເງິນ: ${formattedAmount}`);
+        if (data.note) lines.push(`ໝາຍເຫດ: ${data.note}`);
+        return lines.join('\n');
+      }
+
+      /**
+       * Initialize or update QRious instance safely
+       * @param {string} payloadText
+       */
+      function renderQrCode(payloadText) {
+        if (typeof window.QRious !== 'function') {
+          showStatus('ບໍ່ສາມາດໂຫລດໄລບຣາຣີ QRious ໄດ້. ກະລຸນາກວດສອບການເຊື່ອມຕໍ່ອິນເຕີເນັດ.', 'error');
+          return false;
+        }
+
+        try {
+          // Use a crisp high-resolution size for clean PNG export
+          const exportSize = 512;
+          if (!qrInstance) {
+            qrInstance = new window.QRious({
+              element: elements.qrCanvas,
+              size: exportSize,
+              value: payloadText,
+              level: 'M',
+              background: '#ffffff',
+              foreground: '#0f172a',
+              padding: 16,
+            });
+          } else {
+            qrInstance.set({
+              size: exportSize,
+              value: payloadText,
+              level: 'M',
+              background: '#ffffff',
+              foreground: '#0f172a',
+              padding: 16,
+            });
+          }
+          return true;
+        } catch (err) {
+          console.error('QR generation failed:', err);
+          showStatus('ເກີດຂໍ້ຜິດພາດໃນການສ້າງຄິວອາໂຄດ.', 'error');
+          return false;
+        }
+      }
+
+      /**
+       * Validate required fields and update UI states
+       * @param {boolean} showValidationErrors
+       */
+      function syncState(showValidationErrors = false) {
+        const data = getFormData();
+        const hasName = data.accountName.length > 0;
+        const hasNumber = data.accountNumber.length > 0;
+        const isValid = hasName && hasNumber;
+
+        // Toggle inline validation messages
+        if (showValidationErrors) {
+          elements.accountNameError.classList.toggle('hidden', hasName);
+          elements.accountNumberError.classList.toggle('hidden', hasNumber);
+        } else {
+          if (hasName) elements.accountNameError.classList.add('hidden');
+          if (hasNumber) elements.accountNumberError.classList.add('hidden');
+        }
+
+        if (!isValid) {
+          elements.qrPlaceholder.classList.remove('hidden');
+          elements.qrResultBox.classList.add('hidden');
+          elements.downloadPngBtn.disabled = true;
+          elements.copyInfoBtn.disabled = true;
+          elements.copyPayloadBtn.disabled = true;
+
+          elements.qrBadge.textContent = 'ລໍຖ້າຂໍ້ມູນ';
+          elements.qrBadge.className =
+            'px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+
+          // Show partial live preview if user started typing optional/one required field
+          if (hasName || hasNumber || data.bankName || data.amount || data.note) {
+            const partialData = {
+              ...data,
+              accountName: data.accountName || '(ຍັງບໍ່ໄດ້ປ້ອນຊື່ບັນຊີ)',
+              accountNumber: data.accountNumber || '(ຍັງບໍ່ໄດ້ປ້ອນເລກບັນຊີ)',
+            };
+            elements.payloadPreview.textContent = buildPayload(partialData);
+          } else {
+            elements.payloadPreview.textContent =
+              'ກະລຸນາປ້ອນຊື່ບັນຊີ ແລະ ເລກບັນຊີ ເພື່ອເບິ່ງຕົວຢ່າງຂໍ້ມູນ...';
+          }
+          return;
+        }
+
+        const payload = buildPayload(data);
+        elements.payloadPreview.textContent = payload;
+
+        const rendered = renderQrCode(payload);
+        if (!rendered) return;
+
+        elements.qrPlaceholder.classList.add('hidden');
+        elements.qrResultBox.classList.remove('hidden');
+        elements.downloadPngBtn.disabled = false;
+        elements.copyInfoBtn.disabled = false;
+        elements.copyPayloadBtn.disabled = false;
+
+        elements.qrBadge.textContent = 'ພ້ອມໃຊ້ງານ';
+        elements.qrBadge.className =
+          'px-2.5 py-1 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300';
+
+        // Update summary card inside QR box
+        if (data.bankName) {
+          elements.summaryBank.textContent = data.bankName;
+          elements.summaryBank.classList.remove('hidden');
+        } else {
+          elements.summaryBank.classList.add('hidden');
+        }
+
+        elements.summaryName.textContent = `ຊື່ບັນຊີ: ${data.accountName}`;
+        elements.summaryNumber.textContent = `ເລກບັນຊີ: ${data.accountNumber}`;
+
+        if (data.amount) {
+          elements.summaryAmount.textContent = `ຈຳນວນເງິນ: ${formatAmountDisplay(data.amount)} ${data.currency}`;
+          elements.summaryAmount.classList.remove('hidden');
+        } else {
+          elements.summaryAmount.classList.add('hidden');
+        }
+
+        if (data.note) {
+          elements.summaryNote.textContent = `ໝາຍເຫດ: ${data.note}`;
+          elements.summaryNote.classList.remove('hidden');
+        } else {
+          elements.summaryNote.classList.add('hidden');
+        }
+      }
+
+      /**
+       * Copy text to clipboard using document.execCommand('copy') fallback for iFrame compatibility
+       * @param {string} text
+       * @param {string} successMessage
+       */
+      function copyTextReliable(text, successMessage) {
+        if (!text) return;
+
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.left = '-9999px';
+          document.body.appendChild(textarea);
+
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+
+          const successful = document.execCommand('copy');
+          document.body.removeChild(textarea);
+
+          if (successful) {
+            showStatus(successMessage, 'success');
+          } else {
+            showStatus('ບໍ່ສາມາດຄັດລອກອັດຕະໂນມັດໄດ້. ກະລຸນາຄັດລອກດ້ວຍມື.', 'warning');
+          }
+        } catch (err) {
+          console.error('Copy error:', err);
+          showStatus('ເກີດຂໍ້ຜິດພາດໃນການຄັດລອກຂໍ້ມູນ.', 'error');
+        }
+      }
+
+      /**
+       * Trigger instant PNG download from the QR canvas
+       */
+      function handleDownloadPng() {
+        const data = getFormData();
+        if (!data.accountName || !data.accountNumber) {
+          syncState(true);
+          showStatus('ກະລຸນາປ້ອນຊື່ບັນຊີ ແລະ ເລກບັນຊີກ່ອນດາວໂຫລດ PNG.', 'warning');
+          return;
+        }
+
+        try {
+          const dataUrl = elements.qrCanvas.toDataURL('image/png');
+          const safeSlug = data.accountNumber
+            .replace(/[^a-zA-Z0-9_-]+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'account';
+
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = `qr-bank-${safeSlug}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          showStatus('ດາວໂຫລດຮູບພາບ QR Code (.PNG) ສຳເລັດແລ້ວ.', 'success');
+        } catch (err) {
+          console.error('PNG export failed:', err);
+          showStatus('ບໍ່ສາມາດດາວໂຫລດຮູບພາບ PNG ໄດ້.', 'error');
+        }
+      }
+
+      /**
+       * Populate realistic sample Lao bank account data
+       */
+      function handleFillSample() {
+        elements.accountName.value = 'ທ້າວ ບຸນມີ ໄຊຍະວົງ';
+        elements.accountNumber.value = '010-12-00-987654-001';
+        elements.bankName.value = 'BCEL - ທະນາຄານການຄ້າຕ່າງປະເທດລາວ';
+        elements.amount.value = '250000';
+        elements.currency.value = 'LAK';
+        elements.note.value = 'ຄ່າສິນຄ້າອອນລາຍ';
+        elements.accountNameError.classList.add('hidden');
+        elements.accountNumberError.classList.add('hidden');
+
+        syncState(false);
+        showStatus('ໃສ່ຂໍ້ມູນຕົວຢ່າງຮຽບຮ້ອຍແລ້ວ.', 'info');
+      }
+
+      /**
+       * Clear all inputs and reset QR preview
+       */
+      function handleClearForm() {
+        elements.accountName.value = '';
+        elements.accountNumber.value = '';
+        elements.bankName.value = '';
+        elements.amount.value = '';
+        elements.currency.value = 'LAK';
+        elements.note.value = '';
+        elements.accountNameError.classList.add('hidden');
+        elements.accountNumberError.classList.add('hidden');
+
+        syncState(false);
+        showStatus('ລ້າງຂໍ້ມູນທັງໝົດແລ້ວ.', 'info');
+      }
+
+      // Attach Event Listeners
+      const watchedInputs = [
+        elements.accountName,
+        elements.accountNumber,
+        elements.bankName,
+        elements.amount,
+        elements.currency,
+        elements.note,
+        elements.payloadFormat,
+      ];
+
+      watchedInputs.forEach((input) => {
+        input.addEventListener('input', () => syncState(false));
+        input.addEventListener('change', () => syncState(false));
+      });
+
+      elements.accountName.addEventListener('blur', () => {
+        if (!elements.accountName.value.trim()) {
+          elements.accountNameError.classList.remove('hidden');
+        }
+      });
+
+      elements.accountNumber.addEventListener('blur', () => {
+        if (!elements.accountNumber.value.trim()) {
+          elements.accountNumberError.classList.remove('hidden');
+        }
+      });
+
+      elements.downloadPngBtn.addEventListener('click', handleDownloadPng);
+
+      elements.copyInfoBtn.addEventListener('click', () => {
+        const data = getFormData();
+        if (!data.accountName || !data.accountNumber) {
+          syncState(true);
+          return;
+        }
+        copyTextReliable(buildPayload(data), 'ຄັດລອກຂໍ້ມູນບັນຊີໄປຍັງຄລິບບອດແລ້ວ.');
+      });
+
+      elements.copyPayloadBtn.addEventListener('click', () => {
+        const data = getFormData();
+        if (!data.accountName || !data.accountNumber) {
+          syncState(true);
+          return;
+        }
+        copyTextReliable(buildPayload(data), 'ຄັດລອກ Payload ໄປຍັງຄລິບບອດແລ້ວ.');
+      });
+
+      elements.fillSampleBtn.addEventListener('click', handleFillSample);
+      elements.clearFormBtn.addEventListener('click', handleClearForm);
+      elements.dismissBannerBtn.addEventListener('click', () => {
+        elements.statusBanner.classList.add('hidden');
+      });
+
+      // Prevent accidental form submission reload
+      document.getElementById('qrForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        syncState(true);
+      });
+
+      // Initial render
+      syncState(false);
+    })();
+  </script>
+</body>
+</html>
